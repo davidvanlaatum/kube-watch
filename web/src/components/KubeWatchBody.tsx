@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, CircularProgress } from '@mui/material'
+import { useTerminal } from '../hooks/useTerminal'
+import { TerminalDetails } from './TerminalDetails'
 import { useMetrics } from '../hooks/useMetrics'
 import { supportsMetrics, type Aggregation } from '../metrics'
 import { metricColumns, MetricsDetails } from './MetricsDetails'
@@ -86,6 +88,7 @@ export function KubeWatchBody({ ctx, resource }: KubeWatchBodyProps) {
     loading: helmHistoryLoading,
     error: helmHistoryError,
   } = useHelmHistory(ctx, resource, selectedItem, detailsTab)
+  const terminal = useTerminal(ctx, resource, selectedItem, detailsTab === 'terminal' && (resource === 'pods' || resource === 'deployments'))
   const detailsItem = selectedItem
   const supportsEvents = Boolean(selectedItem && definition.supports.events)
   const {
@@ -184,6 +187,7 @@ export function KubeWatchBody({ ctx, resource }: KubeWatchBodyProps) {
         tabs={{
           active: detailsTab,
           onChange: setDetailsTab,
+          supportsTerminal: resource === 'pods' || resource === 'deployments',
           supportsEvents,
           supportsLogs,
           supportsHistory,
@@ -215,6 +219,7 @@ export function KubeWatchBody({ ctx, resource }: KubeWatchBodyProps) {
           error: logsError,
           entries: sortedLogEntries,
         }}
+        terminal={<TerminalDetails session={terminal} />}
         metrics={<MetricsDetails workload={metrics.snapshot?.items?.[selectedItem?.metadata?.uid]} snapshot={metrics.snapshot} deployment={resource === 'deployments'} aggregation={aggregation} onAggregationChange={setAggregation} error={metrics.error} />}
         formatters={{
           formatLogTimestamp,

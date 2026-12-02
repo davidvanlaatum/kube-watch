@@ -7,6 +7,7 @@ export default defineConfig(({mode}) => ({
     port: 5173,
     proxy: {
       '/api': {
+        ws: true,
         target: process.env.GO_BACKEND || 'https://127.0.0.1:9443',
         changeOrigin: true,
         secure: false,

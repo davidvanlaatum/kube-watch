@@ -310,3 +310,30 @@ tr:hover .copy-name {
 .inline-error {
   color: var(--error-foreground);
 }
+
+.details-panel-terminal .details-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.details-panel-terminal .details-header,
+.details-panel-terminal .details-content > .MuiTabs-root {
+  flex: 0 0 auto;
+}
+.terminal-details {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+.terminal-host {
+  flex: 1 1 auto;
+  min-height: 60px;
+  overflow: hidden;
+  background: #101418;
+}
+.terminal-host .xterm { height: 100%; }

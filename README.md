@@ -5,7 +5,8 @@ kube-watch — prototype
 
 Overview
 - Go backend: discovers kubeconfig contexts, opens watches to clusters/resources and exposes SSE endpoints over HTTPS (self-signed certs in ./certs).
-- Vite + React frontend: proxies /api, /sse, and /logs during development and is embedded into the Go binary from web/dist for production.
+- Vite + React frontend: proxies /api (including terminal WebSockets), /sse, and /logs during development and is embedded into the Go binary from web/dist for production.
+- Pod and Deployment details include a Terminal tab for interactive shells in a selected running container.
 - Pod and Deployment details include a Logs tab that tails all containers, defaults to the last 200 lines, and live-follows new log lines.
 - Helm releases are exposed as a read-only synthetic resource with release status, chart/app versions, revision, update time, and revision history in the details drawer.
 - Released binaries include build-time version metadata and the UI checks GitHub for newer releases.
@@ -120,6 +121,10 @@ Troubleshooting & operational notes
 - Helm RBAC: the Helm releases view needs list/watch permissions for Secrets and ConfigMaps in the configured namespace, plus read access compatible with Helm list/history for whichever Helm storage driver is in use. Missing Secret or ConfigMap permissions are surfaced in the UI and backend logs.
 
 - Secret visibility: kube-watch intentionally renders Kubernetes Secret objects, including `data` and `stringData`, in the details YAML for users whose current kubeconfig context is authorized to read them. This is part of the local/operator inspection use case. Treat the browser session as sensitive, do not share it broadly, and do not copy Secret contents into issues, logs, commits, or third-party systems.
+
+- Interactive terminals: select a Pod or Deployment, open **Terminal**, choose a running pod/container, and click **Connect**. The default executable is `/bin/sh`; change **Shell executable** to `/bin/bash` or another executable present in the container. This field is an executable name/path, without command arguments. Keyboard input (including Ctrl+C), terminal output, and resizing are streamed through the backend using the selected kubeconfig credentials; no local `kubectl` executable is needed. Maximizing/restoring the details panel preserves the connection. **Disconnect**, leaving the Terminal tab, closing details, changing the selected resource/context, or closing the browser ends the connection. Connections are not automatically retried or resumable; another Connect starts a new shell. A lost connection does not guarantee every remote process has stopped.
+- Terminal requirements: the container must be running and contain the requested shell. The kubeconfig user needs access to read the selected Pod and execute `pods/exec` (typically `create`, and `get` for WebSocket transport). Deployment selection also requires `get` on deployments and `list` on ReplicaSets and pods in the context namespace. Only running regular containers are offered; terminated/init containers and debug-container creation are not supported. Use **Refresh targets** after a rollout or container restart. Missing shells and exec/RBAC failures are shown in the terminal panel. Terminals can modify workloads with the operator's existing privileges; no permissions are granted by kube-watch.
+- Terminal transport: `GET /api/terminal/{context}/{pods|deployments}/{namespace}/{name}` lists available targets; a WebSocket upgrade to the same endpoint opens the selected pod UID/container and shell. Targets and deployment ownership are checked again on connect, and the namespace must match the kubeconfig context. WebSocket origins are limited to the served UI and the explicit Vite development origins on loopback port 5173. Sessions and terminal output are not persisted, and input/output are not written to backend logs.
 
 - Log streaming: `/logs/{context}/{resource}/{namespace}/{name}?tailLines=200` streams Server-Sent Events for pod/deployment logs. The UI lets you change `tailLines` up to 5000 and keeps following live output.
 
