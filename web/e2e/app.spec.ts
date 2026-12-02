@@ -610,7 +610,7 @@ test('opens an interactive pod terminal and keeps it connected when maximized', 
   await page.routeWebSocket(/\/api\/terminal\//, ws => {
     connections++
     expect(new URL(ws.url()).searchParams.get('container')).toBe('sidecar')
-    ws.send(Buffer.from('Connected to test shell\r\n$ '))
+    ws.send(Buffer.from('Connected to api-7d9f / sidecar\r\n$ pwd\r\n/app\r\n$ ls\r\nconfig  healthcheck.sh  server\r\n$ '))
     ws.onMessage(message => {
       const input = JSON.parse(message.toString())
       messages.push(input)
@@ -638,7 +638,8 @@ test('opens an interactive pod terminal and keeps it connected when maximized', 
   await expect.poll(() => messages.filter(m => m.type === 'resize').at(-1)?.rows || 0).toBeGreaterThan(initialRows)
   expect(connections).toBe(1)
   expect(disconnected).toBe(false)
-  await page.screenshot({ path: testInfo.outputPath('terminal.png') })
+  await expect.poll(async () => (await page.locator('.details-panel-maximized').boundingBox())?.y || 0).toBeLessThan(20)
+  await captureReadmeScreenshot(page, 'terminal.png', screenshotTheme(testInfo))
   await page.locator('.terminal-host .xterm-helper-textarea').focus()
   await page.keyboard.press('Escape')
   await expect(page.locator('.details-panel-maximized')).toBeVisible()

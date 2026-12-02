@@ -6,6 +6,7 @@
 
 - [ ] `go test -race ./...`
 - [ ] `go build -o kube-watch .`
+- [ ] For visible UI changes, update the Playwright screenshot fixtures, regenerate and visually inspect the relevant README screenshots in light and dark mode, and include the PNGs; otherwise explain why no screenshot update is needed.
 - [ ] Web checks, if frontend changed: `npm run typecheck`, `npm run test:unit`, `npm run test:e2e`, `npm run build`
 
 ## Review checklist
