@@ -4,10 +4,12 @@ go 1.27.0
 
 require (
 	github.com/davidvanlaatum/dvgoutils v0.1.1
+	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
 	helm.sh/helm/v3 v3.22.1
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
 	k8s.io/client-go v0.37.3
+	k8s.io/streaming v0.37.3
 )
 
 require (
@@ -69,6 +71,7 @@ require (
 	github.com/mitchellh/copystructure v1.2.0 // indirect
 	github.com/mitchellh/go-wordwrap v1.0.1 // indirect
 	github.com/mitchellh/reflectwalk v1.0.2 // indirect
+	github.com/moby/spdystream v0.5.1 // indirect
 	github.com/moby/term v0.5.2 // indirect
 	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee // indirect

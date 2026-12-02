@@ -53,6 +53,7 @@ type DetailsTabs = {
   supportsLogs: boolean
   supportsHistory: boolean
   supportsMetrics?: boolean
+  supportsTerminal?: boolean
 }
 
 type DetailsView = {
@@ -102,6 +103,7 @@ type DetailsDrawerProps = {
   history: HistoryDetails
   logs: LogsDetails
   metrics?: ReactNode
+  terminal?: ReactNode
   formatters: DetailsFormatters
 }
 
@@ -114,6 +116,7 @@ export function DetailsDrawer({
   logs,
   formatters,
   metrics,
+  terminal,
 }: DetailsDrawerProps) {
   const { item, key, resource, detailsItem, panelRef, onClose } = selection
   const detailsTitle = `${item?.kind || resource}/${item?.metadata?.name || key}`
@@ -137,7 +140,11 @@ export function DetailsDrawer({
       anchor="bottom"
       open={Boolean(item)}
       variant={view.isMaximized ? 'temporary' : 'persistent'}
-      onClose={view.isMaximized ? onClose : undefined}
+      onClose={view.isMaximized ? (event, reason) => {
+        const target = (event as Event).target
+        if (reason === 'escapeKeyDown' && target instanceof Element && target.closest('.terminal-host')) return
+        onClose()
+      } : undefined}
       hideBackdrop={view.isMaximized}
       slotProps={{
         paper: {
@@ -149,7 +156,7 @@ export function DetailsDrawer({
             bottom: 12,
             left: 12,
             width: 'auto',
-            height: view.isMaximized ? 'calc(100vh - 24px)' : (tabs.active === 'yaml' || tabs.active === 'metrics') ? '42vh' : 'auto',
+            height: view.isMaximized ? 'calc(100vh - 24px)' : (tabs.active === 'yaml' || tabs.active === 'metrics' || tabs.active === 'terminal') ? '42vh' : 'auto',
             maxHeight: view.isMaximized ? 'calc(100vh - 24px)' : '42vh',
             borderRadius: 2,
             overflow: 'hidden',
@@ -193,9 +200,11 @@ export function DetailsDrawer({
             <Tab value="yaml" label="YAML" />
             {tabs.supportsEvents && <Tab value="events" label="Events" />}
             {tabs.supportsLogs && <Tab value="logs" label="Logs" />}
+            {tabs.supportsTerminal && <Tab value="terminal" label="Terminal" />}
             {tabs.supportsMetrics && <Tab value="metrics" label="Metrics" />}
             {tabs.supportsHistory && <Tab value="history" label="History" />}
           </Tabs>
+          {tabs.active === 'terminal' && tabs.supportsTerminal && terminal}
           {tabs.active === 'metrics' && tabs.supportsMetrics && metrics}
           {tabs.active === 'yaml' && <YamlEditor key={`${resource}:${key}`} value={detailsItem} />}
           {tabs.active === 'history' && tabs.supportsHistory && (

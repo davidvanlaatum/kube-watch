@@ -601,3 +601,75 @@ test('switches deployment list and detail charts between pod aggregates without 
   await expect(page.getByRole('listbox', { includeHidden: true })).toHaveCount(0)
   await captureReadmeScreenshot(page, 'deployment-metrics.png', screenshotTheme(testInfo))
 })
+
+test('opens an interactive pod terminal and keeps it connected when maximized', async ({ page }, testInfo) => {
+  await page.route('**/api/terminal/dev/pods/default/api-7d9f', route => route.fulfill({ json: { pods: [{ name: 'api-7d9f', uid: 'pod-1', containers: ['api', 'sidecar'] }] } }))
+  let connections = 0
+  let disconnected = false
+  const messages: Array<{ type: string; data?: string; cols?: number; rows?: number }> = []
+  await page.routeWebSocket(/\/api\/terminal\//, ws => {
+    connections++
+    expect(new URL(ws.url()).searchParams.get('container')).toBe('sidecar')
+    ws.send(Buffer.from('Connected to test shell\r\n$ '))
+    ws.onMessage(message => {
+      const input = JSON.parse(message.toString())
+      messages.push(input)
+      if (input.type === 'input') ws.send(Buffer.from(input.data === '\x03' ? '^C\r\n$ ' : input.data))
+    })
+    ws.onClose(() => { disconnected = true })
+  })
+  await page.goto('/view/dev/pods')
+  await page.getByRole('row', { name: /api-7d9f/ }).click()
+  await page.getByRole('tab', { name: 'Terminal', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled()
+  expect(connections).toBe(0)
+  await page.getByRole('combobox', { name: 'Container', exact: true }).click()
+  await page.getByRole('option', { name: 'sidecar', exact: true }).click()
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Connected.')
+  await expect.poll(() => messages.filter(m => m.type === 'resize').length).toBeGreaterThan(0)
+  const initialRows = messages.find(m => m.type === 'resize')!.rows!
+  await page.locator('.terminal-host .xterm-helper-textarea').pressSequentially('hello')
+  await page.locator('.terminal-host .xterm-helper-textarea').press('Control+c')
+  await expect.poll(() => messages.filter(m => m.type === 'input').map(m => m.data).join('')).toBe('hello\x03')
+  await expect(page.locator('.terminal-host .xterm-rows')).toContainText('hello^C')
+  await page.getByRole('button', { name: 'Maximize details' }).click()
+  await expect(page.locator('.details-panel-maximized')).toBeVisible()
+  await expect.poll(() => messages.filter(m => m.type === 'resize').at(-1)?.rows || 0).toBeGreaterThan(initialRows)
+  expect(connections).toBe(1)
+  expect(disconnected).toBe(false)
+  await page.screenshot({ path: testInfo.outputPath('terminal.png') })
+  await page.locator('.terminal-host .xterm-helper-textarea').focus()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.details-panel-maximized')).toBeVisible()
+  await page.getByRole('button', { name: 'Restore details size' }).click()
+  await expect(page.getByRole('status')).toContainText('Connected.')
+  expect(connections).toBe(1)
+  await page.getByRole('tab', { name: 'YAML', exact: true }).click()
+  await expect.poll(() => disconnected).toBe(true)
+  await page.getByRole('tab', { name: 'Terminal', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled()
+  expect(connections).toBe(1)
+})
+
+test('selects a deployment pod and reports shell failure without reconnecting', async ({ page }) => {
+  const deployment = { kind: 'Deployment', metadata: { uid: 'deployment-1', name: 'web', namespace: 'default' }, spec: { replicas: 2 }, status: { readyReplicas: 2 } }
+  await page.route('**/sse/dev/deployments', route => route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify({ type: 'SNAPSHOT', objects: [deployment] })}\n\n` }))
+  await page.route('**/api/terminal/dev/deployments/default/web', route => route.fulfill({ json: { pods: [{ name: 'web-a', uid: 'a', containers: ['app'] }, { name: 'web-b', uid: 'b', containers: ['app'] }] } }))
+  let connections = 0
+  await page.routeWebSocket(/\/api\/terminal\//, ws => {
+    connections++
+    expect(new URL(ws.url()).searchParams.get('pod')).toBe('web-b')
+    ws.send(JSON.stringify({ type: 'exit', code: -1, message: 'Terminal failed: shell executable not found' }))
+    ws.close()
+  })
+  await page.goto('/view/dev/deployments')
+  await page.getByRole('row', { name: /web/ }).click()
+  await page.getByRole('tab', { name: 'Terminal', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Pod', exact: true }).click()
+  await page.getByRole('option', { name: 'web-b', exact: true }).click()
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(page.locator('.terminal-details').getByRole('alert')).toContainText('shell executable not found')
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled()
+  expect(connections).toBe(1)
+})
