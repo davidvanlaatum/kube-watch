@@ -1,16 +1,66 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/clientcmd"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
+
+func TestMainRejectsUnexpectedArguments(t *testing.T) {
+	if os.Getenv("KUBE_WATCH_TEST_MAIN") == "1" {
+		for i, arg := range os.Args {
+			if arg == "--" {
+				os.Args = append([]string{os.Args[0]}, os.Args[i+1:]...)
+				main()
+				return
+			}
+		}
+		t.Fatal("missing subprocess argument separator")
+	}
+
+	for _, args := range [][]string{
+		{"unexpected"},
+		{"--unknown"},
+		{"unexpected", "selfupdate"},
+		{"selfupdate", "unexpected"},
+		{"self-update", "--force", "unexpected"},
+		{"selfupdate", "--", "unexpected"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, os.Args[0], append([]string{"-test.run=^TestMainRejectsUnexpectedArguments$", "--"}, args...)...)
+			cmd.Dir = t.TempDir()
+			cmd.Env = append(os.Environ(), "KUBE_WATCH_TEST_MAIN=1")
+			output, err := cmd.CombinedOutput()
+			if ctx.Err() != nil {
+				t.Fatalf("program did not exit promptly: %v\n%s", ctx.Err(), output)
+			}
+			if exitErr, ok := err.(*exec.ExitError); !ok || exitErr.ExitCode() != 1 {
+				t.Fatalf("expected exit status 1, got %v\n%s", err, output)
+			}
+			if !strings.Contains(string(output), "unexpected arguments:") {
+				t.Fatalf("expected argument error, got %s", output)
+			}
+			if strings.Contains(string(output), "loaded kubeconfig") {
+				t.Fatalf("program started loading configuration: %s", output)
+			}
+			if _, err := os.Stat(filepath.Join(cmd.Dir, "certs")); !os.IsNotExist(err) {
+				t.Fatalf("unexpected certificate directory: %v", err)
+			}
+		})
+	}
+}
 
 func TestListContextsReturnsStableSortedContexts(t *testing.T) {
 	cfg := &api.Config{

@@ -35,6 +35,9 @@ func runSelfUpdate(args []string, out io.Writer) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected arguments: %q", fs.Args())
+	}
 
 	updater := newSelfUpdater()
 	result, err := updater.Update(context.Background(), opts)

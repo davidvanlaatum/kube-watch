@@ -66,6 +66,9 @@ func main() {
 				os.Exit(1)
 			}
 			return
+		default:
+			fmt.Fprintf(os.Stderr, "unexpected arguments: %q\nUsage: kube-watch [selfupdate|self-update [--force]]\n", os.Args[1:])
+			os.Exit(1)
 		}
 	}
 
