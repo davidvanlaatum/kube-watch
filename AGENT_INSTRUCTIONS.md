@@ -46,6 +46,7 @@ Testing guidance
 - Add Vitest tests for component logic and Playwright tests for user-visible browser behavior.
 - Use mocked API/SSE streams for deterministic UI tests unless the task specifically requires a real cluster.
 - Keep tests targeted and fast.
+- For visible UI changes, update the deterministic Playwright screenshot fixtures for the affected views and regenerate the README screenshots with `cd web && npm run screenshots:readme`. Add a README example when introducing a new visible feature. Include light and dark images, inspect the generated screenshots for legibility and layout, and commit the relevant PNGs with the change before marking its PR ready. If no screenshot is affected, say why in the PR validation section.
 
 Escalation & Questions
 - If unclear about namespaces to watch, ask the user which namespaces are permitted.
@@ -55,7 +56,7 @@ Pull requests & commits
 - Make small, reviewable changes. Use descriptive commit messages. Include Co-authored-by trailer for Copilot commits when requested.
 - Start implementation from an up-to-date `main` and use a focused feature branch; do not commit directly to `main` unless explicitly requested.
 - Immediately `git add` every newly created file that is intended to be committed, so untracked files cannot be omitted from validation, review, or release changes.
-- Before committing, check README.md, PLAN.md, and agent instructions for stale setup steps, resource lists, limitations, or troubleshooting guidance.
+- Before committing, check README.md, PLAN.md, and agent instructions for stale setup steps, resource lists, limitations, or troubleshooting guidance. Before requesting release-version confirmation or creating a release tag, also verify that README screenshots cover the visible features being released and reflect the current UI; complete any needed screenshot updates first.
 - For non-trivial direct agent changes, run a pre-commit review pass even when no PR is created. Cover these lenses: Senior Go/TypeScript (Go concurrency, locking, channels, watch lifecycle; TypeScript/React hook dependencies, EventSource lifecycle, browser routing, UI state consistency, and error handling), Senior QA (regression coverage, browser/SSE/log behavior), Kubernetes/ops (RBAC, kubeconfig, GKE exec plugin, resourceVersion semantics), Security (credentials, self-update, TLS, redaction), and Release/docs (GoReleaser, versions, install/upgrade docs). Use the PR template when a PR is created.
 - Fix actionable in-scope review findings before committing, re-run relevant validation, and repeat the review/fix/validate loop until no actionable in-scope feedback remains. If any review feedback is not actioned, call it out with the reason.
 - Keep pull requests draft until required validation and review feedback are complete; mark them ready only after the latest commit has passing CI.

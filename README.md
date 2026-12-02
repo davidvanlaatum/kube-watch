@@ -29,6 +29,11 @@ Screenshots
   <img src="docs/screenshots/maximized-logs.png" alt="kube-watch maximized live log viewer" width="900">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/terminal-dark.png">
+  <img src="docs/screenshots/terminal.png" alt="kube-watch interactive pod terminal with container selection" width="900">
+</picture>
+
 Regenerate the screenshots from the deterministic Playwright fixture with:
 
 ```sh
