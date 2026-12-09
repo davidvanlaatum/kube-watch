@@ -68,7 +68,7 @@ export function KubeWatchBody({ ctx, resource }: KubeWatchBodyProps) {
     if (wasSelected) restoreMainFocus()
   }, [handleSelectedResourceDeleted, restoreMainFocus])
 
-  const { items, isLoading, loadError } = useResourceStream(ctx, resource, {
+  const { items, deletedKeys, isLoading, loadError } = useResourceStream(ctx, resource, {
     onReset: resetResourceViewState,
     onSelectedDeleted: handleSelectedResourceDeletedAndRestoreFocus,
   })
@@ -82,7 +82,7 @@ export function KubeWatchBody({ ctx, resource }: KubeWatchBodyProps) {
   const statusFilterSuggestions = useMemo(() => statusSuggestions(resource, allItems), [resource, allItems])
   const filteredItems = allItems.filter(item => matchesFilters(resource, item, filters))
   const sortedItems = sortItems(resource, filteredItems, sort, columns)
-  const selectedItem = selectedKey ? items.get(selectedKey) : null
+  const selectedItem = selectedKey && !deletedKeys.has(selectedKey) ? items.get(selectedKey) : null
   const {
     history: helmHistory,
     loading: helmHistoryLoading,
@@ -161,6 +161,7 @@ export function KubeWatchBody({ ctx, resource }: KubeWatchBodyProps) {
       <ResourceTable
         columns={columns}
         items={sortedItems}
+        deletedKeys={deletedKeys}
         selectedKey={selectedKey}
         detailsOffset={detailsOffset}
         hasSelectedItem={Boolean(selectedItem)}

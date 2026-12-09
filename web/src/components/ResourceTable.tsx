@@ -13,6 +13,7 @@ import type { Column, SortState } from '../types'
 type ResourceTableProps = {
   columns: Column[]
   items: any[]
+  deletedKeys: ReadonlySet<string>
   selectedKey: string | null
   detailsOffset: number
   hasSelectedItem: boolean
@@ -27,6 +28,7 @@ type ResourceTableProps = {
 export function ResourceTable({
   columns,
   items,
+  deletedKeys,
   selectedKey,
   detailsOffset,
   hasSelectedItem,
@@ -66,19 +68,28 @@ export function ResourceTable({
         <TableBody>
           {items.map((item: any) => {
             const key = objectKey(item)
+            const deleted = deletedKeys.has(key)
             return (
               <TableRow
                 key={key}
                 selected={selectedKey === key}
-                hover
-                sx={{ cursor: 'pointer' }}
-                onClick={() => onSelectKey(prev => {
-                  const next = prev === key ? null : key
-                  if (next !== prev) {
-                    onSelectionChanged()
-                  }
-                  return next
-                })}
+                hover={!deleted}
+                aria-disabled={deleted || undefined}
+                title={deleted ? 'Resource removed; row will disappear shortly' : undefined}
+                sx={{
+                  cursor: deleted ? 'default' : 'pointer',
+                  ...(deleted ? { opacity: 0.6, '& td, & .name-cell > span': { textDecoration: 'line-through' } } : {}),
+                }}
+                onClick={() => {
+                  if (deleted) return
+                  onSelectKey(prev => {
+                    const next = prev === key ? null : key
+                    if (next !== prev) {
+                      onSelectionChanged()
+                    }
+                    return next
+                  })
+                }}
               >
                 {columns.map(column => <TableCell key={column.id} align={column.align} sx={column.id === 'name' ? { whiteSpace: 'nowrap' } : undefined}>{column.value(item)}</TableCell>)}
               </TableRow>
