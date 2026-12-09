@@ -506,6 +506,27 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('YAML editor')).toHaveTextContent('phase: Pending')
     })
+
+    const terminating = {
+      ...modified,
+      object: {
+        ...modified.object,
+        metadata: {
+          ...modified.object.metadata,
+          deletionTimestamp: '2026-07-08T00:00:00Z',
+          finalizers: ['example.com/cleanup'],
+        },
+      },
+    }
+    act(() => MockEventSource.instances[0].emit(terminating))
+    expect(row).not.toHaveAttribute('aria-disabled')
+    expect(row).toHaveAttribute('title', 'Resource deletion in progress; details remain available')
+    act(() => vi.advanceTimersByTime(10_000))
+    expect(row).toBeInTheDocument()
+    expect(screen.getByLabelText('YAML editor')).toHaveTextContent('deletionTimestamp')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(row)
+    expect(screen.getByLabelText('YAML editor')).toHaveTextContent('example.com/cleanup')
     await user.click(screen.getByRole('button', { name: 'Maximize details' }))
     expect(screen.getByRole('dialog', { name: 'Pod/api-7d9f' })).toBeInTheDocument()
 

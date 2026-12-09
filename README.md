@@ -10,6 +10,7 @@ Overview
 - Pod and Deployment details include a Logs tab that tails all containers, defaults to the last 200 lines, and live-follows new log lines.
 - Helm releases are exposed as a read-only synthetic resource with release status, chart/app versions, revision, update time, and revision history in the details drawer.
 - Released binaries include build-time version metadata and the UI checks GitHub for newer releases.
+- Resources with `metadata.deletionTimestamp` are dimmed and crossed out while deletion is in progress. They remain selectable for inspecting YAML and finalizers, and stay visible until actually removed.
 - Removed resources stay visible for five seconds as dimmed, crossed-out rows before disappearing. Their details close immediately, and removed rows cannot be selected.
 - Resource tables include client-side filters for name, status, labels, and resource-specific quick toggles such as pod restarts and readiness.
 
@@ -40,6 +41,13 @@ Removed resources briefly remain crossed out:
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/removed-resource-dark.png">
   <img src="docs/screenshots/removed-resource.png" alt="Removed pod shown dimmed and crossed out during the five-second grace period" width="900">
+</picture>
+
+Resources being deleted remain available for inspection:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/deleting-resource-dark.png">
+  <img src="docs/screenshots/deleting-resource.png" alt="Pod being deleted remains crossed out and selectable, with deletion timestamp and finalizers in its YAML details" width="900">
 </picture>
 
 Regenerate the screenshots from the deterministic Playwright fixture with:

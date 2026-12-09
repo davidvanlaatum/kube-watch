@@ -69,16 +69,17 @@ export function ResourceTable({
           {items.map((item: any) => {
             const key = objectKey(item)
             const deleted = deletedKeys.has(key)
+            const deleting = Boolean(item.metadata?.deletionTimestamp)
             return (
               <TableRow
                 key={key}
                 selected={selectedKey === key}
                 hover={!deleted}
                 aria-disabled={deleted || undefined}
-                title={deleted ? 'Resource removed; row will disappear shortly' : undefined}
+                title={deleted ? 'Resource removed; row will disappear shortly' : deleting ? 'Resource deletion in progress; details remain available' : undefined}
                 sx={{
                   cursor: deleted ? 'default' : 'pointer',
-                  ...(deleted ? { opacity: 0.6, '& td, & .name-cell > span': { textDecoration: 'line-through' } } : {}),
+                  ...(deleted || deleting ? { opacity: 0.6, '& td, & .name-cell > span': { textDecoration: 'line-through' } } : {}),
                 }}
                 onClick={() => {
                   if (deleted) return
