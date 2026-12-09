@@ -10,6 +10,8 @@ Overview
 - Pod and Deployment details include a Logs tab that tails all containers, defaults to the last 200 lines, and live-follows new log lines.
 - Helm releases are exposed as a read-only synthetic resource with release status, chart/app versions, revision, update time, and revision history in the details drawer.
 - Released binaries include build-time version metadata and the UI checks GitHub for newer releases.
+- Resources with `metadata.deletionTimestamp` are dimmed and crossed out while deletion is in progress. They remain selectable for inspecting YAML and finalizers, and stay visible until actually removed.
+- Removed resources stay visible for five seconds as dimmed, crossed-out rows before disappearing. Their details close immediately, and removed rows cannot be selected.
 - Resource tables include client-side filters for name, status, labels, and resource-specific quick toggles such as pod restarts and readiness.
 
 Screenshots
@@ -32,6 +34,20 @@ Screenshots
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/terminal-dark.png">
   <img src="docs/screenshots/terminal.png" alt="kube-watch interactive pod terminal with container selection" width="900">
+</picture>
+
+Removed resources briefly remain crossed out:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/removed-resource-dark.png">
+  <img src="docs/screenshots/removed-resource.png" alt="Removed pod shown dimmed and crossed out during the five-second grace period" width="900">
+</picture>
+
+Resources being deleted remain available for inspection:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/deleting-resource-dark.png">
+  <img src="docs/screenshots/deleting-resource.png" alt="Pod being deleted remains crossed out and selectable, with deletion timestamp and finalizers in its YAML details" width="900">
 </picture>
 
 Regenerate the screenshots from the deterministic Playwright fixture with:
@@ -119,9 +135,9 @@ Troubleshooting & operational notes
 
 - kubeconfig loading: the backend uses client-go default loading rules, so it honors `$KUBECONFIG` including multiple files separated by the OS path-list separator (`:` on macOS/Linux) and falls back to `~/.kube/config`.
 
-- Snapshot cache behavior: the backend maintains an in-memory snapshot per (context,resource,namespace). For Kubernetes resource streams, a new browser subscription receives a complete SNAPSHOT that replaces the displayed set, including when it is empty. The snapshot is memory-resident and lost when the server restarts.
+- Snapshot cache behavior: the backend maintains an in-memory snapshot per (context,resource,namespace). For Kubernetes resource streams, a new browser subscription receives a complete SNAPSHOT that reconciles the live resource set, including when it is empty. Rows missing from a snapshot are shown crossed out for five seconds before removal. The snapshot is memory-resident and lost when the server restarts.
 
-- Reconnect behavior for Kubernetes resource streams: watches are namespaced (per-context default namespace) to match RBAC-limited users. The server lists current state before every Kubernetes watch connection and reconciles active watches every ten minutes. Each list establishes the resourceVersion for the following watch. Complete snapshots replace browser state on SSE reconnect and after reconciliation; full subscriber queues are replaced with a current snapshot rather than silently dropping deletions. Forbidden list/watch failures are treated as terminal for that subscription and surfaced to the UI.
+- Reconnect behavior for Kubernetes resource streams: watches are namespaced (per-context default namespace) to match RBAC-limited users. The server lists current state before every Kubernetes watch connection and reconciles active watches every ten minutes. Each list establishes the resourceVersion for the following watch. Complete snapshots reconcile browser state on SSE reconnect and after reconciliation; missing resources enter the same five-second removal grace period as explicit deletions; full subscriber queues are replaced with a current snapshot rather than silently dropping deletions. Forbidden list/watch failures are treated as terminal for that subscription and surfaced to the UI.
 
 - Helm RBAC: the Helm releases view needs list/watch permissions for Secrets and ConfigMaps in the configured namespace, plus read access compatible with Helm list/history for whichever Helm storage driver is in use. Missing Secret or ConfigMap permissions are surfaced in the UI and backend logs.
 

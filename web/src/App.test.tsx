@@ -187,9 +187,12 @@ describe('App', () => {
     act(() => stream.emitError())
     act(() => stream.emit({ type: 'SNAPSHOT', objects: [podEvent('current', 'current-pod').object] }))
     expect(await screen.findByRole('row', { name: /current-pod/ })).toBeInTheDocument()
-    expect(screen.queryByRole('row', { name: /stale-pod/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /stale-pod/ })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.queryByText('Connection interrupted; waiting for EventSource to reconnect')).not.toBeInTheDocument()
     act(() => stream.emit({ type: 'SNAPSHOT', objects: [] }))
+    expect(screen.getByRole('row', { name: /current-pod/ })).toHaveAttribute('aria-disabled', 'true')
+    act(() => vi.advanceTimersByTime(5_000))
+    expect(screen.queryByRole('row', { name: /stale-pod/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('row', { name: /current-pod/ })).not.toBeInTheDocument()
   })
 
@@ -503,6 +506,27 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('YAML editor')).toHaveTextContent('phase: Pending')
     })
+
+    const terminating = {
+      ...modified,
+      object: {
+        ...modified.object,
+        metadata: {
+          ...modified.object.metadata,
+          deletionTimestamp: '2026-07-08T00:00:00Z',
+          finalizers: ['example.com/cleanup'],
+        },
+      },
+    }
+    act(() => MockEventSource.instances[0].emit(terminating))
+    expect(row).not.toHaveAttribute('aria-disabled')
+    expect(row).toHaveAttribute('title', 'Resource deletion in progress; details remain available')
+    act(() => vi.advanceTimersByTime(10_000))
+    expect(row).toBeInTheDocument()
+    expect(screen.getByLabelText('YAML editor')).toHaveTextContent('deletionTimestamp')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(row)
+    expect(screen.getByLabelText('YAML editor')).toHaveTextContent('example.com/cleanup')
     await user.click(screen.getByRole('button', { name: 'Maximize details' }))
     expect(screen.getByRole('dialog', { name: 'Pod/api-7d9f' })).toBeInTheDocument()
 
@@ -511,11 +535,15 @@ describe('App', () => {
     MockEventSource.instances[0].emit(deleted)
 
     await waitFor(() => {
-      expect(screen.queryByRole('row', { name: /api-7d9f/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('row', { name: /api-7d9f/ })).toHaveAttribute('aria-disabled', 'true')
     })
     await vi.advanceTimersByTimeAsync(16)
     expect(document.activeElement).toBe(screen.getByRole('main'))
-    expect(screen.queryByRole('button', { name: 'YAML' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'YAML' })).not.toBeInTheDocument()
+    await user.click(row)
+    expect(screen.queryByRole('tab', { name: 'YAML' })).not.toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(5_000))
+    expect(screen.queryByRole('row', { name: /api-7d9f/ })).not.toBeInTheDocument()
   })
 
   it('keeps details state synchronized with selection, close, and deletion actions', async () => {

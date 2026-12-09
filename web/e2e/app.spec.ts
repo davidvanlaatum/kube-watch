@@ -407,22 +407,75 @@ test('renders pod table, copy feedback, YAML details, events, and logs tab', asy
 })
 
 
-test('replacement snapshots remove rows after a missed deletion', async ({ page }) => {
-  await page.route('**/sse/dev/pods', async route => {
-    await route.fulfill({
+for (const eventType of ['MODIFIED', 'SNAPSHOT']) {
+  test(`keeps resources being deleted inspectable via ${eventType}`, async ({ page }, testInfo) => {
+    await page.clock.pauseAt(new Date('2026-07-08T00:00:00Z'))
+    const terminating = {
+      ...pod,
+      metadata: {
+        ...pod.metadata,
+        deletionTimestamp: '2026-07-08T00:00:00Z',
+        finalizers: ['example.com/cleanup'],
+      },
+    }
+    await page.route('**/sse/dev/pods', route => route.fulfill({
       contentType: 'text/event-stream',
-      body: [
-        { type: 'ADDED', object: pod },
-        { type: 'SNAPSHOT', objects: [] },
-        { type: 'SYNCED' },
-      ].map(event => `data: ${JSON.stringify(event)}\n\n`).join(''),
-    })
+      body: (eventType === 'SNAPSHOT'
+        ? [{ type: 'SNAPSHOT', objects: [terminating] }]
+        : [{ type: 'ADDED', object: pod }, { type: 'MODIFIED', object: terminating }]
+      ).map(event => `data: ${JSON.stringify(event)}\n\n`).join(''),
+    }))
+    await page.goto('/view/dev/pods')
+    const row = page.getByRole('row', { name: /api-7d9f/ })
+    await expect(row).toHaveAttribute('title', 'Resource deletion in progress; details remain available')
+    await expect(row).not.toHaveAttribute('aria-disabled')
+    await expect(row).toHaveCSS('opacity', '0.6')
+    await expect(row.locator('.name-cell > span').first()).toHaveCSS('text-decoration-line', 'line-through')
+    await page.clock.runFor(10_000)
+    await expect(row).toBeVisible()
+    await row.click()
+    await page.clock.runFor(300)
+    await expect(page.getByLabel('YAML editor')).toContainText('deletionTimestamp')
+    await expect(page.getByLabel('YAML editor')).toContainText('example.com/cleanup')
+    if (eventType === 'MODIFIED') {
+      await page.waitForTimeout(300)
+      await captureReadmeScreenshot(page, 'deleting-resource.png', screenshotTheme(testInfo))
+    }
   })
-  await page.goto('/view/dev/pods')
-  await expect(page.getByRole('table')).toBeVisible()
-  await expect(page.getByRole('status')).toHaveCount(0)
-  await expect(page.getByRole('row', { name: /api-7d9f/ })).toHaveCount(0)
-})
+}
+
+for (const deletionType of ['DELETED', 'SNAPSHOT']) {
+  test(`crosses out removed rows for five seconds via ${deletionType}`, async ({ page }, testInfo) => {
+    await page.clock.pauseAt(new Date('2026-07-08T00:00:00Z'))
+    let initial = true
+    await page.route('**/sse/dev/pods', async route => {
+      const events = initial ? [
+        { type: 'ADDED', object: pod },
+        { type: deletionType, object: pod, objects: [] },
+      ] : [{ type: 'SNAPSHOT', objects: [] }]
+      initial = false
+      await route.fulfill({
+        contentType: 'text/event-stream',
+        body: events.map(event => `data: ${JSON.stringify(event)}\n\n`).join(''),
+      })
+    })
+    await page.goto('/view/dev/pods')
+    const row = page.getByRole('row', { name: /api-7d9f/ })
+    await expect(row).toHaveAttribute('aria-disabled', 'true')
+    await expect(row).toHaveCSS('opacity', '0.6')
+    await expect(row.getByRole('cell').first()).toHaveCSS('text-decoration-line', 'line-through')
+    await expect(row.locator('.name-cell > span').first()).toHaveCSS('text-decoration-line', 'line-through')
+    await row.click({ force: true })
+    await expect(page.getByLabel('YAML editor')).toHaveCount(0)
+    if (deletionType === 'DELETED') {
+      await captureReadmeScreenshot(page, 'removed-resource.png', screenshotTheme(testInfo), { x: 0, y: 0, width: 1280, height: 300 })
+    }
+    await page.clock.runFor(4_999)
+    await expect(row).toBeVisible()
+    await page.clock.runFor(1)
+    await expect(row).toHaveCount(0)
+  })
+}
 
 const metricsNow = new Date('2026-07-08T00:00:00Z').getTime()
 function workloadMetrics(uid: string, name: string, cpu = 125) {
