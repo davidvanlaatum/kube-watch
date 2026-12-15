@@ -184,6 +184,12 @@ func TestHTTPRoutesValidateRequestsAndServeFrontend(t *testing.T) {
 			if w.Code != tc.code || !strings.Contains(w.Body.String(), tc.text) {
 				t.Fatalf("status %d body %s; want %d containing %q", w.Code, w.Body.String(), tc.code, tc.text)
 			}
+			switch tc.path {
+			case "/", "/view/dev/pods", "/api/version":
+				if got := w.Header().Get("Cache-Control"); got != "no-store" {
+					t.Errorf("Cache-Control = %q, want no-store", got)
+				}
+			}
 		})
 	}
 	// CORS remains applied to the extracted router.

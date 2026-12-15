@@ -112,7 +112,7 @@ Review process:
 Release build:
 - Pushing a tag that matches `vX.X.X` runs GitHub Actions validation and then GoReleaser.
 - GoReleaser runs `npm ci --prefix web` and `npm run build --prefix web` before compiling so released binaries embed the production UI from `web/dist`.
-- GoReleaser injects version, commit, and build date into the binary. The UI reads `/api/version` and links to the latest GitHub Release when a newer version is available.
+- GoReleaser injects version, commit, and build date into the binary. The UI checks `/api/version` hourly and when the tab becomes visible. It links to a newer GitHub release when available and reloads the current view when it detects a different running release build. Automatic reloads are disabled under the Vite development server and during transitions involving a backend that reports `dev`.
 - Release artifacts are built for Linux, macOS, and Windows on amd64 and arm64, with checksums uploaded to the GitHub Release.
 - To update an installed binary in place on macOS/Linux, run `kube-watch selfupdate`. It downloads the latest compatible GitHub Release asset, verifies it against `checksums.txt`, and replaces the current executable. This is an integrity check only: the checksum file is downloaded from the same release and is not independently authenticated by a signature. Verify release provenance or signatures separately when stronger supply-chain assurance is required. Use `kube-watch selfupdate --force` to reinstall the latest release even when the current version is not older. On Windows, download the latest archive and replace `kube-watch.exe` manually.
 

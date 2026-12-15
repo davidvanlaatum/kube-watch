@@ -325,6 +325,37 @@ test('keeps detail actions visible while scrolling YAML', async ({ page }) => {
   }
 })
 
+test('updates the release notice in an open tab without reloading Vite', async ({ page }) => {
+  let version = 'v1.0.0'
+  let latestVersion = version
+  await page.route('**/api/version', route => route.fulfill({
+    json: {
+      version,
+      commit: 'abc123',
+      date: '2026-07-08T00:00:00Z',
+      latestVersion,
+      latestUrl: `https://github.com/davidvanlaatum/kube-watch/releases/tag/${latestVersion}`,
+      updateAvailable: latestVersion !== version,
+    },
+  }))
+  await page.goto('/')
+  await expect(page.getByText(version, { exact: true })).toBeVisible()
+  let didNavigate = false
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) didNavigate = true
+  })
+
+  latestVersion = 'v1.1.0'
+  await page.clock.fastForward(60 * 60_000)
+  await expect(page.getByRole('link', { name: 'Update available: v1.1.0' })).toBeVisible()
+
+  version = latestVersion
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText(version, { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: /update available/i })).toHaveCount(0)
+  expect(didNavigate).toBe(false)
+})
+
 test('renders pod table, copy feedback, YAML details, events, and logs tab', async ({ page }, testInfo) => {
   const theme = screenshotTheme(testInfo)
   await page.goto('/')

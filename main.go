@@ -143,10 +143,12 @@ func newHTTPHandler(contexts []map[string]string, wm *WatchManager, hm *HelmMana
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
 		if p == "" || p == "/" {
+			w.Header().Set("Cache-Control", "no-store")
 			http.ServeFileFS(w, r, distFS, "index.html")
 			return
 		}
 		if f, err := distFS.Open(p); err != nil {
+			w.Header().Set("Cache-Control", "no-store")
 			http.ServeFileFS(w, r, distFS, "index.html")
 			return
 		} else {
@@ -163,6 +165,7 @@ func newHTTPHandler(contexts []map[string]string, wm *WatchManager, hm *HelmMana
 	})
 
 	mux.HandleFunc("/api/version", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(vc.Check(r.Context())); err != nil {
 			slog.Warn("failed to write JSON response", "path", r.URL.Path, "error", err)
