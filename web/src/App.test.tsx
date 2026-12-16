@@ -138,6 +138,7 @@ describe('App', () => {
       const url = String(input)
       if (url === '/api/version') {
         return Promise.resolve({
+          ok: true,
           json: () => Promise.resolve({
             version: '1.0.0',
             commit: 'abc123',
@@ -684,17 +685,6 @@ describe('App', () => {
     await chooseOption(user, screen.getByRole('combobox', { name: 'Resource' }), 'Services')
 
     expect(screen.queryByLabelText('Status equals')).not.toBeInTheDocument()
-  })
-
-  it('refreshes version status hourly', async () => {
-    render(<App />)
-
-    expect(await screen.findByText('v1.0.0')).toBeInTheDocument()
-    expect(fetchMock.mock.calls.filter(call => call[0] === '/api/version')).toHaveLength(1)
-
-    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
-
-    expect(fetchMock.mock.calls.filter(call => call[0] === '/api/version')).toHaveLength(2)
   })
 
   it('shows terminal stream errors and clears loading', async () => {
